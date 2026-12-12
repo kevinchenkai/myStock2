@@ -1,0 +1,21 @@
+tests/unit/test_update_command.py
+  s_97d138eaf84b50::t_a07986ee75adb7 258-279
+mystock2/cli/update.py
+  s_97d138eaf84b50::t_f06b5b66efe042 153-159,161-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.2",
+  "base_commit_sha": "19233269d92b2fc1ad1a20dc803c141d16ce08bc",
+  "prompts": {},
+  "sessions": {
+    "s_97d138eaf84b50": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f643d8c3-771c-4121-87ef-0cb9b77afa71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kevin <kevinchenkai@126.com>"
+    }
+  }
+}
