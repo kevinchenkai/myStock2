@@ -1,0 +1,31 @@
+mystock2/web/views/account_overview/query.py
+  s_97d138eaf84b50::t_ac2d4da1ac05b3 29,32,141
+mystock2/web/app.py
+  s_97d138eaf84b50::t_f384bf1d40ea3f 32
+  s_97d138eaf84b50::t_ac2d4da1ac05b3 70,93,231
+tests/unit/test_web_views.py
+  s_97d138eaf84b50::t_6ae2aea1dbd2b8 137-144
+mystock2/cli/ops.py
+  s_97d138eaf84b50::t_ac2d4da1ac05b3 780
+  s_97d138eaf84b50::t_091b7ff88b394d 740
+tests/unit/test_ledger_fees_settlement_reconcile.py
+  s_97d138eaf84b50::t_6ae2aea1dbd2b8 150-167
+mystock2/ledger/reconcile.py
+  s_97d138eaf84b50::t_ac2d4da1ac05b3 12,20-29,68-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.2",
+  "base_commit_sha": "596455d38e9e8da1ccbafa78af6aef9c7b70133a",
+  "prompts": {},
+  "sessions": {
+    "s_97d138eaf84b50": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f643d8c3-771c-4121-87ef-0cb9b77afa71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kevin <kevinchenkai@126.com>"
+    }
+  }
+}
