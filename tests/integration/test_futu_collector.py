@@ -211,7 +211,7 @@ def test_dividend_code_formats_hk_two_payments_same_day_and_account_fees(led):
 
     assert dividend_code("SYNTH CORP COM(SYN) dividend, USD 0.91 per share", "USD") == "US.SYN"
     assert dividend_code("TSM 1.00000000 SHARES DIVIDENDS 0.608106 USD PER SHARE", "USD") == "US.TSM"
-    assert dividend_code("24 F/D-HKD4.5/SH <SEHK 700 TENCENT> 11807 shares", "HKD") == "HK.00700"
+    assert dividend_code("24 F/D-HKD4.5/SH <SEHK 700 TENCENT> 1234 shares", "HKD") == "HK.00700"
     assert dividend_code("Handling Charge <SEHK 9988 X>", "USD") is None and dividend_code("乱七八糟", "HKD") is None          # 认不出就不猜
     api = FakeApi()
     d = date(2026, 5, 30)

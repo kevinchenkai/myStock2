@@ -11,7 +11,7 @@
 | 读者 | 项目负责人、Claude Code、Codex |
 | 依据 | ① 项目负责人原始需求；② GitHub `kevinchenkai/myStock` main（2026-10-03 读取）的 README、AGENTS.md、`docs/OPEN_ITEMS.md`、`config.example.yaml`、`mystock/schema.sql`、`mystock/pnl.py`、`mystock/ml/backtest.py`、`mystock/ml/strategy.py`。源码内容经工具摘要获得，**未逐行审计** |
 | 独立性声明 | 按负责人要求，本稿不引用、不沿用仓库内任何已有 V2 草案，结构、问题清单与方案均由原始需求与上述源码重新推导。但我在本会话早些时候读过其中一份，**无法保证零影响**，建议自行对照 |
-| 未做的事 | 未访问本机 `/Users/kk/Work/Workpace/GitHub/Seattle/myStock/`、运行数据库与私有回执；未运行任何代码；未改任何仓库文件 |
+| 未做的事 | 未访问本机 `（本机 V1 检出目录）`、运行数据库与私有回执；未运行任何代码；未改任何仓库文件 |
 | 建议落位 | `docs/prd/mystock-project-v2-indep_claude_20261003.md`，并按仓库《文档治理规范》登记 |
 
 > **范围声明。** 本书是设计与验收规格，不是投资建议。系统**不自动下单**。所有"AI 优于人类"的说法均为待检验假设，不是已有结论。

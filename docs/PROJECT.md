@@ -5,8 +5,8 @@
 | 项目名称 | myStock2（myStock 第二版） |
 | 负责人 | kevinchenkai |
 | 立项日期 | 2026-10-05 |
-| 仓库 | https://github.com/kevinchenkai/myStock2 · 本地 `/Users/kk/Work/myStock2/` |
-| V1 | https://github.com/kevinchenkai/myStock · 本地 `/Users/kk/Work/Workpace/GitHub/Seattle/myStock/`（代码已锁定只读；**V2 将替代 V1**：开发期 V1 在 8888、V2 在 8889；完成后 V1 → 8887 过渡数天，V2 → 8888） |
+| 仓库 | https://github.com/kevinchenkai/myStock2 · 本地 `~/Work/myStock2/` |
+| V1 | https://github.com/kevinchenkai/myStock · 本地 V1 检出目录（代码已锁定只读；**V2 将替代 V1**：开发期 V1 在 8888、V2 在 8889；完成后 V1 → 8887 过渡数天，V2 → 8888） |
 | 许可证 | Apache-2.0 |
 | 状态 | **实施中**：实施方案 v1.0 已于 2026-10-05 获批定稿；M0a、M1 进行中 |
 

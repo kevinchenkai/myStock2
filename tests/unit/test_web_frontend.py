@@ -189,7 +189,7 @@ def test_table_sorting_and_market_filter_behaviour():
     const MS = ctx.window.MS;
     const rows = [
       { code: 'US.NVDA', qty: {text:'66', v:'66'}, mv: {text:'15,440.70 USD', v:'15440.7'} },
-      { code: 'HK.00700', qty: {text:'11,807', v:'11807'}, mv: {text:'4,994,361.00 HKD', v:'4994361'} },
+      { code: 'HK.00700', qty: {text:'12,345', v:'12345'}, mv: {text:'5,000,000.00 HKD', v:'5000000'} },
       { code: 'US.TSLA', qty: {text:'56', v:'56'}, mv: {text:'不可用', na:true, v:null} },
       { code: 'HK.09926', qty: {text:'1,000', v:'1000'}, mv: {text:'106,000.00 HKD', v:'106000'} },
       { code: '汇总', qty: {text:'—', na:true}, mv: {text:'x', na:true} },
@@ -257,7 +257,7 @@ def test_code_column_shows_chinese_name_and_click_opens_stock_detail_without_tou
     MS.setNames({ 'US.TSLA': '字典里的名字' });
     const rows = [
       { code: 'US.NVDA', code_name: '合成英伟达', qty: {text:'66', v:'66'} },
-      { code: 'HK.00700', code_name: '合成腾讯', qty: {text:'11,807', v:'11807'} },
+      { code: 'HK.00700', code_name: '合成腾讯', qty: {text:'12,345', v:'12345'} },
       { code: 'US.TSLA', qty: {text:'56', v:'56'} },                 // 行里没有 code_name：回退到 MS.setNames 的字典
       { code: 'HK.09926', qty: {text:'1,000', v:'1000'} },           // 没有名称：只显示代码，不报错
       { code: '汇总', qty: {text:'—', na:true} },
@@ -286,7 +286,7 @@ def test_code_column_shows_chinese_name_and_click_opens_stock_detail_without_tou
     assert o["cells"] == ["US.NVDA合成英伟达", "HK.00700合成腾讯", "US.TSLA字典里的名字", "HK.09926", "汇总"]
     assert o["nLinks"] == 4 and o["names"] == ["合成英伟达", "合成腾讯", "字典里的名字"] and o["stopped"] is True
     assert o["opened"] == ["US.NVDA", "HK.00700"]
-    assert o["afterSort"][0].startswith("HK.00700") and o["afterSort"][1].startswith("HK.09926")        # 数量降序：11,807 / 1,000 / 66 / 56
+    assert o["afterSort"][0].startswith("HK.00700") and o["afterSort"][1].startswith("HK.09926")        # 数量降序：12,345 / 1,000 / 66 / 56
     assert [c[:8] for c in o["hk"] if c != "汇总"] == ["HK.00700", "HK.09926"]
 
 

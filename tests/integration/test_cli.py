@@ -74,7 +74,7 @@ def test_ledger_open_skips_flat_snapshot_lines_and_reconcile_refuses_float_basel
     r = run("ledger", "open", "--account-id", "main", cfg=cfg)
     assert r.returncode == 0 and "positions=1" in r.stdout, r.stderr
     data = yaml.safe_load(cfg.read_text(encoding="utf-8"))
-    data["reconcile"] = {"known_cash_diffs": {"usd": -13.84}}
+    data["reconcile"] = {"known_cash_diffs": {"usd": -12.34}}
     cfg.write_text(yaml.safe_dump(data), encoding="utf-8")
     r = run("ledger", "reconcile", "--account-id", "main", cfg=cfg)
     assert r.returncode == 1 and "带引号" in r.stderr

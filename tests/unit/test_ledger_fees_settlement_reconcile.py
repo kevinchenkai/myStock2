@@ -135,24 +135,24 @@ def test_reconcile_cash_within_tolerance_and_snapshot_time_cutoff(tmp_path):
 def test_reconcile_known_cash_diff_baseline_is_listed_but_only_drift_fails(tmp_path):
     conn = make_db(tmp_path)
     opening.record_opening(conn, ACCT, T0, {}, {"USD": "1000"})
-    s = snap(conn, D2, {}, {"USD": "1013.84"})                                  # 账本 1000，券商 1013.84：差 −13.84
+    s = snap(conn, D2, {}, {"USD": "1012.34"})                                  # 账本 1000，券商 1012.34：差 −12.34
     assert not reconcile(conn, ACCT, s).ok                                      # 无基线：照常失败
-    rep = reconcile(conn, ACCT, s, known_cash_diffs={"USD": D("-13.84")})
+    rep = reconcile(conn, ACCT, s, known_cash_diffs={"USD": D("-12.34")})
     assert rep.ok and not rep.cash_diffs                                        # 基线内：不算新差异
-    assert rep.baseline_cash_diffs and rep.baseline_cash_diffs[0]["diff"] == "-13.84"   # 但仍列出，不隐藏
-    drift = snap(conn, D3, {}, {"USD": "1013.90"})                              # 又多漂了 0.06
-    rep = reconcile(conn, ACCT, drift, known_cash_diffs={"USD": D("-13.84")})
-    assert not rep.ok and rep.cash_diffs[0]["baseline"] == "-13.84"
-    other = snap(conn, D3, {}, {"USD": "1013.84", "HKD": "5"})                  # 基线只豁免所登记的币种
-    assert {d["currency"] for d in reconcile(conn, ACCT, other, known_cash_diffs={"USD": D("-13.84")}).cash_diffs} == {"HKD"}
+    assert rep.baseline_cash_diffs and rep.baseline_cash_diffs[0]["diff"] == "-12.34"   # 但仍列出，不隐藏
+    drift = snap(conn, D3, {}, {"USD": "1012.40"})                              # 又多漂了 0.06
+    rep = reconcile(conn, ACCT, drift, known_cash_diffs={"USD": D("-12.34")})
+    assert not rep.ok and rep.cash_diffs[0]["baseline"] == "-12.34"
+    other = snap(conn, D3, {}, {"USD": "1012.34", "HKD": "5"})                  # 基线只豁免所登记的币种
+    assert {d["currency"] for d in reconcile(conn, ACCT, other, known_cash_diffs={"USD": D("-12.34")}).cash_diffs} == {"HKD"}
 
 
 def test_reconcile_baseline_does_not_absorb_a_currency_missing_from_the_snapshot(tmp_path):
     """审核 R-12：券商快照没返回某币种时，即使账本余额恰好等于基线也不得判通过。"""
     conn = make_db(tmp_path)
-    opening.record_opening(conn, ACCT, T0, {}, {"USD": "-13.84", "HKD": "100"})
+    opening.record_opening(conn, ACCT, T0, {}, {"USD": "-12.34", "HKD": "100"})
     s = snap(conn, D2, {}, {"HKD": "100"})                                     # 快照缺 USD
-    rep = reconcile(conn, ACCT, s, known_cash_diffs={"USD": D("-13.84")})
+    rep = reconcile(conn, ACCT, s, known_cash_diffs={"USD": D("-12.34")})
     assert not rep.ok and rep.cash_diffs[0]["currency"] == "USD" and any("缺 USD" in w for w in rep.warnings)
 
 

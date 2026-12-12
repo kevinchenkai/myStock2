@@ -28,8 +28,8 @@
 
 ### V1 版本
 * **GitHub 仓库**：[kevinchenkai/myStock](https://github.com/kevinchenkai/myStock)
-* **本地路径 (Mac)**：`/Users/kk/Work/Workpace/GitHub/Seattle/myStock/`
+* **本地路径 (Mac)**：本机 V1 检出目录
 
 ### V2 版本
 * **GitHub 仓库**：[kevinchenkai/myStock2](https://github.com/kevinchenkai/myStock2)
-* **本地路径 (Mac)**：`/Users/kk/Work/myStock2/`
+* **本地路径 (Mac)**：`~/Work/myStock2/`

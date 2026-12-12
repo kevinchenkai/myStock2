@@ -49,7 +49,7 @@ PRICE_Q, QTY_Q = Decimal("0.0001"), Decimal("0.000001")
 # DIVIDEND＝股息总额、DIVIDEND_WHT＝同日同标的预扣税（成对入账为 post_dividend 情形①；接口无除息日：应收与支付同日，是已声明的局限）。
 _DIV_CODE = re.compile(r"\(([A-Z0-9.]+)\)\s*dividend", re.I)                       # 美股新格式：「… COM(MSFT) dividend, USD 0.91 per share」
 _DIV_CODE_OLD = re.compile(r"^([A-Z][A-Z0-9.]*)\s+[\d.]+\s+SHARES\b")                  # 美股旧格式：「TSM 1.00000000 SHARES DIVIDENDS …」
-_DIV_CODE_HK = re.compile(r"<SEHK\s+(\d+)\b")                                         # 港股：「… <SEHK 700 TENCENT> 11807 shares」
+_DIV_CODE_HK = re.compile(r"<SEHK\s+(\d+)\b")                                         # 港股：「… <SEHK 700 TENCENT> 1234 shares」（合成示例）
 
 
 def dividend_code(remark: str, ccy: str) -> str | None:

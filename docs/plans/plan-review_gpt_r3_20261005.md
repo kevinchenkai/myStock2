@@ -35,7 +35,7 @@ v0.3 已实质闭合第二轮的大部分契约缺口，F01–F11 中 **10 项�
 
 **3. B/C/D 问题表**
 
-以下数值均为**合成测试值**；章节均指[实施方案 v0.3](/Users/kk/Work/myStock2/docs/plans/mystock-v2-implementation-plan_claude_20261005.md)。
+以下数值均为**合成测试值**；章节均指[实施方案 v0.3](mystock-v2-implementation-plan_claude_20261005.md)。
 
 | 级别 | 方案章节 | 问题 | 理由或反例 | 建议修改 |
 | --- | --- | --- | --- | --- |
