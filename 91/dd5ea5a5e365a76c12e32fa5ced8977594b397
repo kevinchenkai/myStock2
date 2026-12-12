@@ -1,0 +1,31 @@
+mystock2/cli/ops.py
+  s_97d138eaf84b50::t_38e9c3dc547a24 625,627-629,954
+tests/unit/test_update_command.py
+  s_97d138eaf84b50::t_fe5d2f79252218 67-68
+  s_97d138eaf84b50::t_239b58be4c22d8 119,189
+mystock2/cli/update.py
+  s_97d138eaf84b50::t_38e9c3dc547a24 251-253
+tests/unit/test_market.py
+  s_97d138eaf84b50::t_239b58be4c22d8 39
+  s_97d138eaf84b50::t_e20bbf6f920bf8 40
+  s_97d138eaf84b50::t_7ce270c4b131c8 365-380
+mystock2/market/bars.py
+  s_97d138eaf84b50::t_38e9c3dc547a24 79-84,97,102-104
+  s_97d138eaf84b50::t_45bfbcd432339e 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.2",
+  "base_commit_sha": "91dd5ea5a5e365a76c12e32fa5ced8977594b397",
+  "prompts": {},
+  "sessions": {
+    "s_97d138eaf84b50": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f643d8c3-771c-4121-87ef-0cb9b77afa71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kevin <kevinchenkai@126.com>"
+    }
+  }
+}
