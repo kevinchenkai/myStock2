@@ -13,6 +13,7 @@ from .test_web_opsdata import (
     HUMAN_LIMIT,
     LEAK_KEYS,
     LEAK_VALUES,
+    leak_text,
     LEAK_WORDS,
     OLD_LIMIT,
     OLD_QTY,
@@ -50,8 +51,9 @@ def raw(client, view, **params):
 
 def assert_no_sealed_content(text, keys=True):
     """密封时响应（JSON 全文）里不得出现 AI 单的任何值、字段名或能反推动作的词。"""
+    scan = leak_text(text)
     for v in [*LEAK_VALUES, *EXTRA_LEAK]:
-        assert v not in text, f"泄露了密封内容：{v}"
+        assert v not in scan, f"泄露了密封内容：{v}"
     for k in LEAK_KEYS if keys else []:
         assert k not in text, f"出现了内容字段名：{k}"
     for w in LEAK_WORDS:

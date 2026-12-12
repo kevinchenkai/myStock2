@@ -7,6 +7,7 @@ AI 操作单（目标日 2026-03-11 与 2026-03-04，值使用**独特的哨兵�
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, datetime, timezone
 from decimal import Decimal as D
 
@@ -44,6 +45,14 @@ SENT_PRED_LOW, SENT_PRED_HIGH = "98.7654", "112.3456"
 SENT_Y_LOW, SENT_Y_HIGH = "-0.098765", "0.054321"
 # 预测区间（SENT_PRED_*、SENT_Y_*）自 2026-10-06 起不再密封（负责人决定，方案 §6A.2 修订）；这里只列仍须密封的 AI 操作单内容。
 LEAK_VALUES = [SENT_LIMIT, SENT_QTY, SENT_RESERVED, *SENT_REASONS, *SENT_UNC.values(), HUMAN_LIMIT, HUMAN_QTY, OLD_LIMIT, OLD_QTY]
+_TS = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?")
+
+
+def leak_text(text: str) -> str:
+    """查哨兵前先去掉时间戳：短哨兵（如 777）会偶然撞上 created_at 等字段的微秒位（AI-1④、审核 R-20），那不是泄露。"""
+    return _TS.sub("<ts>", text)
+
+
 LEAK_KEYS = ['"action"', '"limit_price"', '"qty"', '"reasons"', '"reason_json"', '"uncertainty"', '"frozen_hash"', '"state_ref"', '"reserved_cash"']
 LEAK_WORDS = ["BUY", "SELL", "HOLD", "SKIP", "买入", "卖出", "持有", "不操作", "edge_ok", "no_edge", "buy_target"]
 

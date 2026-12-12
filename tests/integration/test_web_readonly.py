@@ -279,7 +279,7 @@ def test_cli_web_with_missing_database_starts_and_explains(tmp_path):
 
 def test_traversal_covers_the_ops_views_and_sealed_content_stays_sealed(env):
     """遍历的路由里包含 M3b 的四个视图；密封状态下遍历全部路由后，没有任何响应带出 AI 单内容。"""
-    from tests.unit.test_web_opsdata import LEAK_VALUES
+    from tests.unit.test_web_opsdata import LEAK_VALUES, leak_text
     db, app = env
     urls = all_get_urls(app)
     for vid in ("tickets", "scoreboard", "replay", "data_status", "stock"):
@@ -294,5 +294,5 @@ def test_traversal_covers_the_ops_views_and_sealed_content_stays_sealed(env):
             text = client.get(url, query_string=q).get_data(as_text=True)
             scanned += 1
             for v in LEAK_VALUES:
-                assert v not in text, (url, q, v)
+                assert v not in leak_text(text), (url, q, v)
     assert scanned >= 14

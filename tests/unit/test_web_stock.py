@@ -12,7 +12,7 @@ from mystock2.ledger.events import post_dividend
 
 from .ledger_helpers import ACCT
 from .test_web_fixtures import NOW, RECEIVED, build_demo_db, buy, frozen_received, get_view, make_app
-from .test_web_opsdata import LEAK_KEYS, LEAK_VALUES, SENT_PRED_HIGH, SENT_PRED_LOW, build_ops_db
+from .test_web_opsdata import LEAK_KEYS, LEAK_VALUES, SENT_PRED_HIGH, SENT_PRED_LOW, build_ops_db, leak_text
 
 UTC = timezone.utc
 NAMES = {"US.NVDA": "合成英伟达", "HK.00700": "合成腾讯", "US.TSLA": "合成特斯拉"}
@@ -174,10 +174,21 @@ def test_names_are_display_only_and_do_not_change_sealed_content(tmp_path):
     for vid in ("tickets", "holdings", "replay", "data_status", "scoreboard", "stock"):
         text = c.get(f"/api/v/{vid}", query_string={"code": "US.NVDA"}).get_data(as_text=True)
         for v in LEAK_VALUES:
-            assert v not in text, (vid, v)
+            assert v not in leak_text(text), (vid, v)
         for k in LEAK_KEYS:
             if vid == "tickets":                                              # 密封态：操作单视图里没有任何内容键（名称不改变这一点）
                 assert k not in text, (vid, k)
+
+
+def test_r20_sentinel_check_is_not_fooled_by_timestamp_microseconds(tmp_path, monkeypatch):
+    """AI-1④ / 审核 R-20 的确定性复现：批次创建时间的微秒恰为 777000 时，旧断言会误报 SENT_QTY=777 泄露。"""
+    import mystock2.scoreboard.lines as lines
+    monkeypatch.setattr(lines, "utc_now", lambda: datetime(2026, 3, 1, 0, 0, 0, 777000, tzinfo=timezone.utc))
+    db = build_ops_db(tmp_path)
+    text = make_app(tmp_path, db).test_client().get("/api/v/scoreboard").get_data(as_text=True)
+    assert ".777000" in text                                                  # 前提：时间戳里确实有 777
+    for v in LEAK_VALUES:
+        assert v not in leak_text(text), v
 
 
 def test_forecast_symbol_dropdown_gets_names(tmp_path):
@@ -429,7 +440,7 @@ def test_stock_view_has_no_tickets_or_ai_order_fields_at_all(tmp_path):
     seed_rebuilt(db, "US.NVDA", with_forward_target="2026-03-11")
     text = make_app(tmp_path, db).test_client().get("/api/v/stock", query_string={"code": "US.NVDA"}).get_data(as_text=True)
     for v in LEAK_VALUES:
-        assert v not in text, v
+        assert v not in leak_text(text), v
     for k in ('"ticket', '"action"', '"limit_price"', '"reasons"', '"frozen_hash"', '"reserved_cash"'):
         assert k not in text, k
 
