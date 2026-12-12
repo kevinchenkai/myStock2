@@ -76,9 +76,12 @@ def rescale_factor(old_close: Decimal, new_close: Decimal) -> int | None:
 
 
 def put_daily(conn: sqlite3.Connection, bars: list[DailyBar], *, source: str, received_at=None, quality: str = "ok") -> dict[str, int]:
-    """幂等写入日线；返回 {'inserted','new_version','duplicate','suspect_rescale'} 计数（后者见 rescale_factor；
-    疑似回溯调整的日期另记在 counts['suspect_dates']）。新版本照常追加（只追加，不改旧行），只是告警。"""
-    counts: dict = {"inserted": 0, "new_version": 0, "duplicate": 0, "suspect_rescale": 0}
+    """幂等写入日线；返回 {'inserted','new_version','duplicate','suspect_rescale','kept_nonzero_volume'} 计数（suspect 见 rescale_factor；
+    疑似回溯调整的日期另记在 counts['suspect_dates']）。新版本照常追加（只追加，不改旧行），只是告警。
+
+    防回退（审核 R-3）：已有终值版本成交量 > 0 时，不再追加成交量为 0/缺失的终值行——那是供应商的占位行
+    （如港股半日市 yfinance 给零量平价），追加了就会盖住先前用富途补好的版本。"""
+    counts: dict = {"inserted": 0, "new_version": 0, "duplicate": 0, "suspect_rescale": 0, "kept_nonzero_volume": 0}
     received = iso_utc(received_at or utc_now())
     with atomic(conn):
         for b in bars:
@@ -91,10 +94,14 @@ def put_daily(conn: sqlite3.Connection, bars: list[DailyBar], *, source: str, re
                       "adj_close": to_db(b.adj_close) if b.adj_close is not None else None,
                       "volume": to_db(b.volume) if b.volume is not None else None, "quality": quality}
             h = _hash(fields)
-            last = conn.execute("SELECT version, content_hash, close FROM quote_daily WHERE code=? AND session_date=? ORDER BY version DESC LIMIT 1",
+            last = conn.execute("SELECT version, content_hash, close, volume, quality FROM quote_daily WHERE code=? AND session_date=? ORDER BY version DESC LIMIT 1",
                                 (b.code, fields["session_date"])).fetchone()
             if last and last["content_hash"] == h:
                 counts["duplicate"] += 1
+                continue
+            if (last and quality == "ok" and last["quality"] == "ok" and (b.volume is None or dec(b.volume) == 0)
+                    and last["volume"] is not None and dec(last["volume"]) > 0):
+                counts["kept_nonzero_volume"] += 1
                 continue
             if last and rescale_factor(dec(last["close"]), dec(b.close)):
                 counts["suspect_rescale"] += 1

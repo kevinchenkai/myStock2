@@ -36,8 +36,8 @@ def bar(d="2026-03-03", o="10", h="11", lo="9", c="10.5", adj="10.5"):
 
 # ------------------------------------------------------------ 日线存储
 def test_put_daily_idempotent_and_versioned(mk):
-    assert put_daily(mk, [bar()], source="s1") == {"inserted": 1, "new_version": 0, "duplicate": 0, "suspect_rescale": 0}
-    assert put_daily(mk, [bar()], source="s1") == {"inserted": 0, "new_version": 0, "duplicate": 1, "suspect_rescale": 0}
+    assert put_daily(mk, [bar()], source="s1") == {"inserted": 1, "new_version": 0, "duplicate": 0, "suspect_rescale": 0, "kept_nonzero_volume": 0}
+    assert put_daily(mk, [bar()], source="s1") == {"inserted": 0, "new_version": 0, "duplicate": 1, "suspect_rescale": 0, "kept_nonzero_volume": 0}
     assert put_daily(mk, [bar(c="10.6", h="11.5")], source="s1")["new_version"] == 1      # 修订追加新版本
     rows = mk.execute("SELECT version FROM quote_daily ORDER BY version").fetchall()
     assert [r["version"] for r in rows] == [1, 2]                                         # 旧版本保留
@@ -360,6 +360,22 @@ def test_repair_replaces_flat_prices_too_and_keeps_old_versions(mk):
     r = get_daily(mk, CODE, date(2026, 3, 3), date(2026, 3, 3))[0]
     assert (r["version"], r["close"], r["volume"], r["source"]) == (2, "10.2", "555", "yf")
     assert mk.execute("SELECT close FROM quote_daily WHERE version=1").fetchone()["close"] == "10"        # 旧版本不改
+
+
+def test_later_collection_without_volume_source_does_not_regress_repaired_bar(mk):
+    """审核 R-3：日线步骤用富途补好的版本，不得被随后不带补源的采集（旧版小时线步骤、手动采集）用零量平价占位行盖住。"""
+    now = after_close(date(2026, 3, 5))
+    vs = FakeVolume({date(2026, 3, 3): "555"})
+    yf = FakeSource("yf", [flat_bar("2026-03-03"), bar("2026-03-04")])
+    collect_daily(mk, [yf], CODE, date(2026, 3, 3), date(2026, 3, 4), run_id="daily", now=now, volume_source=vs)
+    collect_daily(mk, [yf], CODE, date(2026, 3, 3), date(2026, 3, 4), run_id="no-futu", now=now + timedelta(minutes=5))
+    got = {r["session_date"]: r for r in get_daily(mk, CODE, date(2026, 3, 1), date(2026, 3, 31))}
+    assert (got["2026-03-03"]["close"], got["2026-03-03"]["volume"]) == ("10.2", "555")
+    assert mk.execute("SELECT count(*) FROM quote_daily").fetchone()[0] == 2
+    assert "'kept_nonzero_volume': 1" in mk.execute("SELECT detail FROM collection_log WHERE kind='daily' ORDER BY rowid DESC").fetchone()["detail"]
+    # 零量行仍可写入「没有更好版本」的日子；更晚的非零量修订照常追加
+    assert put_daily(mk, [zero_bar("2026-03-05")], source="yf")["inserted"] == 1
+    assert put_daily(mk, [DailyBar(CODE, date(2026, 3, 3), "9.8", "10.4", "9.6", "10.3", "10.3", "600")], source="yf")["new_version"] == 1
 
 
 def test_repair_also_fixes_flat_bars_whose_volume_was_already_filled(mk):

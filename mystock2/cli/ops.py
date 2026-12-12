@@ -622,10 +622,11 @@ def cmd_collect_quotes(args) -> int:
     vol_src = FutuVolumeSource(cfg.futu.host, cfg.futu.port) if args.futu_volume else None
     results = {}
     with _opener(cfg, "core") as rl, _opener(cfg, "market") as w:
-        with run_log(rl, "collect quotes", {"codes": codes, "start": args.start, "end": args.end, "hourly": args.hourly}) as run:
+        with run_log(rl, "collect quotes", {"codes": codes, "start": args.start, "end": args.end, "hourly": args.hourly, "hourly_only": args.hourly_only}) as run:
             for code in codes:
-                results[code] = collect_daily(w, sources, code, start, end, run_id=run.run_id, volume_source=vol_src)
-                if args.hourly:
+                if not args.hourly_only:                    # 例行更新的小时线步骤只采小时线：日线已由带富途补源的日线步骤写好（审核 R-3）
+                    results[code] = collect_daily(w, sources, code, start, end, run_id=run.run_id, volume_source=vol_src)
+                if args.hourly or args.hourly_only:
                     results[f"{code}:hourly"] = collect_hourly(w, sources, code, start, end, run_id=run.run_id)
             for pair in (args.fx.split(",") if args.fx else []):
                 results[pair] = collect_fx(w, sources, pair, start, end, run_id=run.run_id)
@@ -950,6 +951,7 @@ def register(sub) -> None:
                   ("--fx", {"help": "逗号分隔币对，如 USDHKD,USDCNY"})):
         cq.add_argument(k, **kw)
     cq.add_argument("--hourly", action="store_true", help="同时采集小时线（须每天运行以从首日归档）")
+    cq.add_argument("--hourly-only", action="store_true", help="只采小时线，不碰日线（例行更新的小时线步骤用）")
     cq.add_argument("--local-dir", help="本地私有配置目录（默认 config/local/）")
     cq.add_argument("--futu-volume", action="store_true", help="终值日线成交量为 0/缺失（如港股半日市）时，用富途补成交量（需 OpenD；补不到不影响行情入库）")
     cq.set_defaults(fn=cmd_collect_quotes)

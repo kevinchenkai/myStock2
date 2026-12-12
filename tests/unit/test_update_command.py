@@ -64,8 +64,8 @@ def test_us_phase_runs_futu_quotes_hourly_forecast_reconcile_in_order(env):
     assert futu[futu.index("--what") + 1] == "deals,orders,fees,snapshot" and "--assume-market-currency" in futu and futu[futu.index("--acc-id") + 1] == "7"
     assert calls[1][calls[1].index("--what") + 1] == "cashflow"
     daily = calls[2]
-    assert daily[daily.index("--codes") + 1] == "US.NVDA,US.TSLA" and "--fx" in daily and "--hourly" in calls[3]
-    assert "--futu-volume" in daily and "--futu-volume" not in calls[3]                                    # 日线步骤用富途补 0 成交量；小时线不用
+    assert daily[daily.index("--codes") + 1] == "US.NVDA,US.TSLA" and "--fx" in daily and "--hourly-only" in calls[3]
+    assert "--futu-volume" in daily and "--futu-volume" not in calls[3]                                    # 日线步骤用富途补 0 成交量；小时线步骤只采小时线（不再重采日线，审核 R-3）
     assert [c[c.index("--model") + 1] for c in calls[4:6]] == ["baseline", "lgbm"] and "--tag" in calls[6] and calls[4][calls[4].index("--codes") + 1] == "US.NVDA"   # 预测只对名单内标的
 
 
@@ -116,7 +116,7 @@ def test_no_futu_flag_skips_broker_steps(env):
     a = args(cfg, "us")
     a.no_futu = True
     assert up.cmd_update(a) == 0
-    assert not any("futu" in c for c in calls)
+    assert not any(part == "futu" or part.startswith("--futu") for c in calls for part in c)       # 连行情补源（--futu-volume）也不带（审核 R-4）
 
 
 def test_second_concurrent_run_is_skipped(env, tmp_path):
@@ -186,7 +186,7 @@ def test_u02_explicit_lookback_is_a_manual_backfill_and_is_validated(env):
     a = args(cfg, "us")
     a.lookback = 30
     assert up.cmd_update(a) == 0 and len(calls) == 9                                 # 不被「已完成」跳过
-    hourly = next(c for c in calls if "--hourly" in c)
+    hourly = next(c for c in calls if "--hourly-only" in c)
     assert hourly[hourly.index("--start") + 1] == "2026-09-05"                        # 小时线跟随回看天数（U-07）
     calls.clear()
     a.lookback = 0
