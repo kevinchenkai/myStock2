@@ -1,0 +1,28 @@
+docs/OPEN_ITEMS.md
+  s_97d138eaf84b50::t_c67289086e1b17 5,79,87-104
+  s_97d138eaf84b50::t_cf203031bee32b 105
+docs/records/project-audit-disposition_claude_20261212.md
+  s_97d138eaf84b50::t_f49e4228a303b1 1-59
+docs/records/real-data-phase-changelog_claude_20261005.md
+  s_97d138eaf84b50::t_31189a112f8842 172-179
+docs/guides/daily-update_claude_20261005.md
+  s_97d138eaf84b50::t_c67289086e1b17 16,20-21,38,41-42
+docs/README.md
+  s_97d138eaf84b50::t_33f7af30e54458 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.2",
+  "base_commit_sha": "b709fbf9946dcf321ca9ae0fdf264927ab2c930c",
+  "prompts": {},
+  "sessions": {
+    "s_97d138eaf84b50": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f643d8c3-771c-4121-87ef-0cb9b77afa71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kevin <kevinchenkai@126.com>"
+    }
+  }
+}
