@@ -1,0 +1,21 @@
+tests/integration/test_futu_collector.py
+  s_97d138eaf84b50::t_6cadebce13b6c0 2,13,376-385
+mystock2/collectors/futu.py
+  s_97d138eaf84b50::t_235f97921ec27f 16,23,544-555,572,584
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.2",
+  "base_commit_sha": "1386764a53ec47211496f038aabe766e77ba7c88",
+  "prompts": {},
+  "sessions": {
+    "s_97d138eaf84b50": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f643d8c3-771c-4121-87ef-0cb9b77afa71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kevin <kevinchenkai@126.com>"
+    }
+  }
+}
