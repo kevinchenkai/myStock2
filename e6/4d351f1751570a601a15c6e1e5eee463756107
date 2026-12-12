@@ -1,0 +1,27 @@
+tests/unit/test_web_stock.py
+  s_97d138eaf84b50::t_4874769f646b1a 183-193,443
+  s_97d138eaf84b50::t_76ec16f67ebbc1 15,177
+tests/unit/test_web_opsdata.py
+  s_97d138eaf84b50::t_7b0a2391f10447 10
+  s_97d138eaf84b50::t_3469a6baf09f22 48-55
+tests/integration/test_web_readonly.py
+  s_97d138eaf84b50::t_b88a8dd4b937ec 282,297
+tests/unit/test_web_ops_views.py
+  s_97d138eaf84b50::t_843ec063d0c1bc 16,54,56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.2",
+  "base_commit_sha": "e64d351f1751570a601a15c6e1e5eee463756107",
+  "prompts": {},
+  "sessions": {
+    "s_97d138eaf84b50": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f643d8c3-771c-4121-87ef-0cb9b77afa71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kevin <kevinchenkai@126.com>"
+    }
+  }
+}
