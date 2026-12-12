@@ -13,7 +13,6 @@ from decimal import Decimal
 
 from mystock2.core import calendars as cal
 from mystock2.core.money import dec
-from mystock2.core.timeutil import to_market_time
 from mystock2.instruments.code_map import market_of
 from mystock2.ledger.projection import effective_events
 from mystock2.market.bars import get_daily
@@ -48,10 +47,10 @@ def fills_and_fees(conn_ledger: sqlite3.Connection, account_id: str, opening_cut
     for e in events:
         if e["event_type"] == "FILL":
             market = market_of(e["code"])
-            fills.append({"code": e["code"], "date": to_market_time(e["event_at"], market).date(), "at": e["event_at"], "qty": dec(e["qty_delta"]),
+            fills.append({"code": e["code"], "date": cal.trade_date(e["event_at"], market), "at": e["event_at"], "qty": dec(e["qty_delta"]),
                           "price": dec(e["price"]), "deal_id": e["ref_deal_id"] or e["business_key"], "currency": e["currency"], "opening": False})
         elif e["event_type"] == "OPENING_POSITION":
-            fills.append({"code": e["code"], "date": to_market_time(e["event_at"], market_of(e["code"])).date(), "at": e["event_at"], "qty": dec(e["qty_delta"]),
+            fills.append({"code": e["code"], "date": cal.trade_date(e["event_at"], market_of(e["code"])), "at": e["event_at"], "qty": dec(e["qty_delta"]),
                           "price": Decimal(0), "deal_id": e["business_key"], "currency": e["currency"], "opening": True})
         elif e["event_type"] in ("FEE", "TAX") and e["ref_deal_id"]:
             fees[e["ref_deal_id"]] = fees.get(e["ref_deal_id"], Decimal(0)) - dec(e["cash_delta"])

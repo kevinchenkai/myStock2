@@ -18,7 +18,7 @@ from decimal import Decimal
 
 from mystock2.core import calendars as cal
 from mystock2.core.money import dec, to_db
-from mystock2.core.timeutil import ensure_utc, to_market_time
+from mystock2.core.timeutil import ensure_utc
 from mystock2.instruments.code_map import CodeError, currency_of, market_of
 from mystock2.ledger.pnl import QUALITY_TEXT, compute_realized_pnl
 from mystock2.ledger.projection import effective_events, project
@@ -261,7 +261,7 @@ def _agg_marks(ctx: Ctx, xs: set[str]) -> tuple[list[dict], int]:
     """账本成交按（市场本地日, 方向）合并成标记：数量合计、均价（Decimal）；日期不在图上的成交只计数。"""
     groups: dict[tuple[str, str], dict] = {}
     for f in ctx.fills:
-        day = to_market_time(f["event_at"], ctx.market).date().isoformat()
+        day = cal.trade_date(f["event_at"], ctx.market).isoformat()
         g = groups.setdefault((day, f["side"]), {"qty": ZERO, "notional": ZERO, "n": 0, "pre": True})
         g["qty"] += f["qty"]
         g["notional"] += f["qty"] * f["price"]

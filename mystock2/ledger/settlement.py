@@ -52,7 +52,7 @@ def unsettled_sell_proceeds(conn: sqlite3.Connection, account_id: str, rules: di
         if t0 is not None and r["event_at"] <= t0:
             continue
         rule = rules.get(r["market"]) or SettlementRule(r["market"], None)
-        sd = settle_date(rule, to_market_time(r["event_at"], r["market"]).date())
+        sd = settle_date(rule, cal.trade_date(r["event_at"], r["market"]))
         if to_market_time(as_of, r["market"]).date() < sd:
             out[r["currency"]] = out.get(r["currency"], Decimal(0)) + dec(r["cash_delta"])
     return out

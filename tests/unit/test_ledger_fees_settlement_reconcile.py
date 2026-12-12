@@ -88,6 +88,18 @@ def test_t23_sale_proceeds_not_tradable_until_settled(tmp_path):
         unsettled_sell_proceeds(conn, ACCT, {}, datetime(2026, 3, 4, 20, 0, tzinfo=timezone.utc))
 
 
+def test_overnight_sale_settles_from_next_trade_date(tmp_path):
+    """23×5：周一 21:30 ET 的夜盘卖出属周二交易日，T+1 周三结算（不是周二）。"""
+    conn = make_db(tmp_path)
+    opening.record_opening(conn, ACCT, T0, {"US.NVDA": "10"}, {"USD": "100"})
+    sell(conn, "S-ON", "US.NVDA", 10, "50", "2026-12-08T02:30:00.000000Z")          # 周一 21:30 ET ＝ 周二 02:30Z
+    rules = {"US": SettlementRule("US", 1)}
+    tue = unsettled_sell_proceeds(conn, ACCT, rules, datetime(2026, 12, 8, 15, 0, tzinfo=timezone.utc))
+    assert tue == {"USD": D(500)}                                                   # 周二仍未结算（旧算法会按周一成交算成周二已结算）
+    wed = unsettled_sell_proceeds(conn, ACCT, rules, datetime(2026, 12, 9, 15, 0, tzinfo=timezone.utc))
+    assert wed == {}
+
+
 # ---------------------------------------------------------------- 对账（LG-07）
 def snap(conn, at, positions, cash):
     return opening.create_snapshot(conn, ACCT, at, "futu",

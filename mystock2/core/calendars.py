@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
-from mystock2.core.timeutil import MARKET_TZ, ensure_utc, market_local_to_utc, utc_now
+from mystock2.core.timeutil import MARKET_TZ, ensure_utc, market_local_to_utc, to_market_time, utc_now
 
 CALENDAR_VERSION = "pmc-5.1.3-xhkg-4.11.1-2020-2027-cas-weather-v3"
 COVERAGE_START = date(2020, 1, 1)
@@ -138,6 +138,25 @@ def prev_session(market: str, day: date | str) -> date:
     if i == 0:
         raise CalendarError(f"{m} 在 {d} 之前没有已核验的交易日")
     return ds[i - 1]
+
+
+US_TRADE_DATE_ROLLOVER_HOUR = 20      # 美股 23×5（2026-12-06 起）：每日 20:00 ET 暂停并切换到下一交易日；夜盘 21:00–04:00 ET 属于下一交易日
+
+
+def trade_date(value: datetime | str, market: str) -> date:
+    """一笔成交/事件所属的交易日（结算日、日线匹配、走势标记都以它为准）。
+
+    港股：交易所本地日期。美股：本地日期；但 20:00 ET 及之后（夜盘前半段）属于**下一个交易日**——
+    周日晚上的夜盘属周一，周一晚上的属周二，休市前一晚属休市后的第一个交易日。
+    凌晨 00:00–04:00 ET 的夜盘成交本地日期已是所属交易日，不用挪。
+    其余时刻原样返回本地日期（不校验当日是否开市）；本地日期超出已核验日历覆盖范围时一律抛 CalendarError（失败关闭）。
+    """
+    m = _market(market)
+    local = to_market_time(value, m)
+    _check_range(local.date())
+    if m == "US" and local.hour >= US_TRADE_DATE_ROLLOVER_HOUR:
+        return next_session(m, local.date())
+    return local.date()
 
 
 def project_deadline(market: str, day: date | str, local_hm: tuple[int, int] | None = None) -> datetime:
