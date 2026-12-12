@@ -225,9 +225,10 @@ __marimo__/
 config.yaml
 config.*.local.yaml
 config/local/
-data/
-*.db
-*.db-*
+# 仅根目录 data/ 是私有数据；包内公开日历 mystock2/core/data/ 需进 Git（审核 R-2）
+/data/
+# 覆盖 .db-wal/.db-shm/.db.bak/.db2 等（审核 R-19）
+*.db*
 *.sqlite*
 # LLM 输入包 / 导出物 / 备份
 exports/
