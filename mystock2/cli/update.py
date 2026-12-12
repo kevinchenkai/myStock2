@@ -150,11 +150,31 @@ def already_done(phase: str, market: str, now: datetime, rec, stale: list[str]) 
     return f"目标 {key} 已于 {rec['at']} 完整成功完成，数据无陈旧，跳过"
 
 
-def notify(title: str, text: str) -> None:
+def _applescript_str(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def notify(title: str, text: str) -> bool:
+    """弹 macOS 通知。失败不影响更新本身，但写进 data/logs/notify_failures.log（返回码/超时/异常摘要），不再无声吞掉（审核 R-11）。"""
+    err = None
     try:
-        subprocess.run(["osascript", "-e", f'display notification "{text}" with title "{title}"'], timeout=10, capture_output=True)
-    except Exception:  # noqa: BLE001 — 通知失败不影响更新本身
-        pass
+        r = subprocess.run(["osascript", "-e", f"display notification {_applescript_str(text)} with title {_applescript_str(title)}"],
+                           timeout=10, capture_output=True, text=True)
+        if r.returncode != 0:
+            err = f"rc={r.returncode} {(r.stderr or '').strip()[:200]}"
+    except subprocess.TimeoutExpired:
+        err = "timeout 10s"
+    except Exception as exc:  # noqa: BLE001 — 通知失败不影响更新本身
+        err = f"{type(exc).__name__}: {str(exc)[:200]}"
+    if err:
+        try:
+            LOG_DIR.mkdir(parents=True, exist_ok=True)
+            with open(LOG_DIR / "notify_failures.log", "a", encoding="utf-8") as f:
+                f.write(f"{_now().isoformat()} title={title!r} {err}\n")
+        except OSError:
+            pass
+        print(f"提示：通知发送失败（{err}），详见 data/logs/notify_failures.log", file=sys.stderr)
+    return err is None
 
 
 def _acquire_lock(phase: str):

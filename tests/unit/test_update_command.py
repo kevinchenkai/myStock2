@@ -255,3 +255,25 @@ def test_u06_codes_are_universe_current_holdings_and_recent_trades_not_all_histo
                         "web": {"host": "127.0.0.1", "port": 8889}}, base=tmp_path)
     monkeypatch.setattr(up, "_universe_codes", lambda: {"US.NVDA", "HK.00700"})
     assert up.codes_for(cfg, "US", account="acct", since=date(2026, 9, 20)) == ["US.HELD", "US.NVDA", "US.RECENT"]       # 不含早已清仓的 US.GONE
+
+
+def test_r11_notify_failures_are_logged_not_swallowed(tmp_path, monkeypatch):
+    import subprocess as sp
+    monkeypatch.setattr(up, "LOG_DIR", tmp_path / "logs")
+    seen = []
+
+    def fake_run(argv, **kw):
+        seen.append(argv)
+        return sp.CompletedProcess(argv, 1, "", "execution error: not allowed")
+    monkeypatch.setattr(up.subprocess, "run", fake_run)
+    assert up.notify("myStock2 更新", 'us：失败 "1" 步') is False
+    assert '\\"1\\"' in seen[0][2]                                                  # 引号已转义，不会弄坏 AppleScript
+    log = (tmp_path / "logs" / "notify_failures.log").read_text(encoding="utf-8")
+    assert "rc=1" in log and "not allowed" in log
+
+    def boom(argv, **kw):
+        raise sp.TimeoutExpired(argv, 10)
+    monkeypatch.setattr(up.subprocess, "run", boom)
+    assert up.notify("t", "x") is False and "timeout" in (tmp_path / "logs" / "notify_failures.log").read_text(encoding="utf-8")
+    monkeypatch.setattr(up.subprocess, "run", lambda argv, **kw: sp.CompletedProcess(argv, 0, "", ""))
+    assert up.notify("t", "x") is True
