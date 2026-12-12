@@ -1,5 +1,5 @@
 """富途采集器的映射与流程（假 API）。真实 OpenD 行为未验证——首跑须在负责人授权下核对。"""
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import pytest
@@ -10,6 +10,7 @@ from mystock2.collectors.futu import (
     collect_deals,
     collect_order_fees,
     collect_snapshot,
+    history_query_end,
 )
 from mystock2.core import db as dbmod
 from mystock2.ledger import opening
@@ -372,3 +373,13 @@ def test_snapshot_survives_na_values_and_option_positions_and_orders_skip_nan_ro
     orep = collect_orders(led, api, account_id=ACCT, acc_id=1, markets=["US"], start=date(2026, 3, 1), end=date(2026, 3, 31), **NOSLEEP)
     assert orep.inserted == 2 and orep.ok                                     # NaN 价格＝缺值：该字段置空，不中断整次订单采集
     assert {r["order_id"]: r["price"] for r in led.execute("SELECT order_id, price FROM broker_order")} == {"O1": None, "O2": "10"}
+
+
+def test_history_query_end_covers_utc_plus_8_window_without_future_dates():
+    """富途按 UTC+8 解释查询日期：UTC 16:00 后的成交须把 end 放到香港日期才查得到（晚到成交根因）。"""
+    utc = timezone.utc
+    d = date(2026, 12, 7)
+    assert history_query_end(d, datetime(2026, 12, 7, 22, 0, tzinfo=utc)) == date(2026, 12, 8)    # 香港已是 12-08 06:00
+    assert history_query_end(d, datetime(2026, 12, 7, 10, 0, tzinfo=utc)) == d                    # 香港仍是 12-07 18:00：不请求未来日期
+    assert history_query_end(date(2026, 11, 1), datetime(2026, 12, 7, 22, 0, tzinfo=utc)) == date(2026, 11, 2)   # 历史补采：也多覆盖一天
+    assert history_query_end(date(2027, 1, 5), datetime(2026, 12, 7, 22, 0, tzinfo=utc)) == date(2027, 1, 5)    # 调用方给的未来 end 原样保留

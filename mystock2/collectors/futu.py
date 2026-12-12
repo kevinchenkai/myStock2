@@ -13,14 +13,14 @@ import sqlite3
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Protocol
 
 from mystock2.collectors.v1_import import _local_to_utc
 from mystock2.core.db import atomic
 from mystock2.core.money import dec, to_db
-from mystock2.core.timeutil import iso_utc, utc_now
+from mystock2.core.timeutil import iso_utc, to_market_time, utc_now
 from mystock2.instruments.code_map import CodeError, market_of
 from mystock2.ledger.events import (
     EventDraft,
@@ -541,6 +541,18 @@ class FileCashflowApi:
         return list(self.by_day.get(clearing_date.isoformat(), []))
 
 
+def history_query_end(end: date, now: datetime | None = None) -> date:
+    """历史成交/订单查询的结束日期。
+
+    富途按 **UTC+8（香港/北京）** 解释 start/end 字符串（2026-12 用真实入账时间核对：UTC 16:00 之后的成交，
+    在当天 UTC 日期的轮次里一律查不到，要等 UTC 换日后的轮次才出现；16:00 之前的成交当天即可查到）。
+    因此把 end 往后放一天，但不超过香港当前日期——不请求「未来」日期；调用方明确给了未来 end 时保持原样。
+    多查到的成交照常幂等入账。
+    """
+    hk_today = to_market_time(now or utc_now(), "HK").date()
+    return max(end, min(end + timedelta(days=1), hk_today))
+
+
 # ---------------------------------------------------------------- 真实实现（已于 2026-10-05 首跑核实：见 docs/records/first-real-run）
 class FutuTradeApi:
     """富途 OpenAPI 的只读封装。方法与字段名按官方文档/V1 经验编写，2026-10-05 首跑核对过；卖空/成交状态等字段未在真实数据中出现过。"""
@@ -557,7 +569,7 @@ class FutuTradeApi:
         import futu as ft
         ctx = self._ctx(market)
         try:
-            ret, df = ctx.history_deal_list_query(code="", start=f"{start} 00:00:00", end=f"{end} 23:59:59", acc_id=acc_id, trd_env=ft.TrdEnv.REAL)
+            ret, df = ctx.history_deal_list_query(code="", start=f"{start} 00:00:00", end=f"{history_query_end(end)} 23:59:59", acc_id=acc_id, trd_env=ft.TrdEnv.REAL)
             if ret != ft.RET_OK:
                 raise FutuApiError(str(df))
             return [{"deal_id": r.deal_id, "order_id": r.order_id, "code": r.code, "side": str(r.trd_side), "price": r.price, "qty": r.qty,
@@ -569,7 +581,7 @@ class FutuTradeApi:
         import futu as ft
         ctx = self._ctx(market)
         try:
-            ret, df = ctx.history_order_list_query(status_filter_list=[], code="", start=f"{start} 00:00:00", end=f"{end} 23:59:59", acc_id=acc_id, trd_env=ft.TrdEnv.REAL)
+            ret, df = ctx.history_order_list_query(status_filter_list=[], code="", start=f"{start} 00:00:00", end=f"{history_query_end(end)} 23:59:59", acc_id=acc_id, trd_env=ft.TrdEnv.REAL)
             if ret != ft.RET_OK:
                 raise FutuApiError(str(df))
             return [{"order_id": r.order_id, "code": r.code, "stock_name": getattr(r, "stock_name", None), "side": str(r.trd_side), "order_type": str(r.order_type),
