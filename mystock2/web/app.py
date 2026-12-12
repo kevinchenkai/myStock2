@@ -29,6 +29,7 @@ from mystock2.core import db as dbmod
 from mystock2.core.config import REPO_ROOT, Config, ConfigError, is_loopback
 from mystock2.core.money import to_db
 from mystock2.core.timeutil import iso_utc, utc_now
+from mystock2.ledger.reconcile import known_cash_diffs_from
 from mystock2.replay import review_cache
 from mystock2.web import names, registry
 from mystock2.web.common import ViewUnavailable, build_header
@@ -66,6 +67,7 @@ class WebState:
     clock: Callable[[], datetime]
     universe_path: Path | None
     order: list[str] = field(default_factory=list)
+    known_cash_diffs: dict = field(default_factory=dict)          # 对账基线：与 CLI 同一配置同一解析（审核 R-12）
 
 
 def _universe_path(config: Config, override: Any) -> Path | None:
@@ -88,7 +90,7 @@ def create_app(config: Config, *, extra_views_dirs: list[Path] | tuple[Path, ...
     specs, problems = registry.discover_views([registry.BUILTIN_VIEWS_DIR, *map(Path, extra_views_dirs)])
     ordered, cfg_problems = registry.apply_config(specs, registry.load_views_config(views_config))
     state = WebState(config, {e.spec.id: e for e in ordered}, problems + cfg_problems, clock or utc_now,
-                     _universe_path(config, universe_path), [e.spec.id for e in ordered])
+                     _universe_path(config, universe_path), [e.spec.id for e in ordered], known_cash_diffs_from(config.raw))
     app.extensions["mystock2"] = state
 
     @app.before_request
@@ -226,6 +228,7 @@ def _run_view(state: WebState, entry: registry.ViewEntry) -> tuple[Response, int
         return _err(400, "bad_param", str(exc))
     params["_now"] = now
     params["_universe_path"] = state.universe_path
+    params["_known_cash_diffs"] = state.known_cash_diffs
 
     def unavailable(code: str, message: str) -> Response:
         return jsonify(_envelope(state, entry, params, "unavailable", now, error={"code": code, "message": message}))

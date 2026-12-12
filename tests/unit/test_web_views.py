@@ -134,6 +134,14 @@ def test_overview_reconciliation_ok_and_mismatch_items(tmp_path):
     assert kinds == {"持仓", "现金"} and any("US.NVDA" in i["text"] for i in bad["items"])
 
 
+def test_overview_reconciliation_uses_the_same_known_cash_baseline_as_cli(tmp_path):
+    """审核 R-12：Web 总览与 CLI 读同一份 reconcile.known_cash_diffs，不会出现 CLI ok、Web 一直报现金未对账。"""
+    p = build_demo_db(tmp_path, snapshot="mismatch")                          # 账本 − 券商 = −12.34（USD），另有持仓差
+    rc = get_view(make_app(tmp_path, p, config_extra={"reconcile": {"known_cash_diffs": {"USD": "-12.34"}}}).test_client(),
+                  "account_overview")[1]["data"]["reconciliation"]
+    assert {i["kind"] for i in rc["items"]} == {"持仓"}                       # 现金差在基线内；持仓差照报
+
+
 def test_overview_without_any_snapshot_is_unreconciled_not_ok(tmp_path):
     p = tmp_path / "ns.db"
     dbmod.migrate(p)

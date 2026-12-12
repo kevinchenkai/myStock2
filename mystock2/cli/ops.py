@@ -737,7 +737,7 @@ def cmd_ledger(args) -> int:
     from mystock2.ledger.events import open_pending
     from mystock2.ledger.opening import record_opening
     from mystock2.ledger.projection import project
-    from mystock2.ledger.reconcile import reconcile
+    from mystock2.ledger.reconcile import known_cash_diffs_from, reconcile
 
     cfg = load_config(args.config)
     ro = _conn_ro(cfg)
@@ -777,12 +777,7 @@ def cmd_ledger(args) -> int:
         if sn is None:
             print("找不到快照", file=sys.stderr)
             return 2
-        known = {}
-        for k, v in ((cfg.raw.get("reconcile") or {}).get("known_cash_diffs") or {}).items():
-            if not isinstance(v, (str, int)) or isinstance(v, bool):           # YAML 不加引号的小数是 float：金额不经 float（审核 P3）
-                raise ConfigError(f"reconcile.known_cash_diffs.{k} 必须写成带引号的十进制字符串（如 \"-13.84\"），现为 {v!r}")
-            known[str(k).upper()] = dec(v)
-        rep = reconcile(ro, args.account_id, sn["snapshot_id"], known_cash_diffs=known)
+        rep = reconcile(ro, args.account_id, sn["snapshot_id"], known_cash_diffs=known_cash_diffs_from(cfg.raw))
         print(json.dumps({"snapshot": sn["snapshot_id"], "ok": rep.ok, "position_diffs": rep.position_diffs, "cash_diffs": rep.cash_diffs,
                           "baseline_cash_diffs": rep.baseline_cash_diffs,
                           "open_pending": rep.open_pending, "incomplete_fx_groups": rep.incomplete_fx_groups, "warnings": rep.warnings}, ensure_ascii=False, indent=2))

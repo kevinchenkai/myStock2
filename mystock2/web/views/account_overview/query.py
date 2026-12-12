@@ -26,10 +26,10 @@ def _price_cell(px):
     return C.price_cell(px.close, currency_of(px.code), tag=tag, title=f"收盘日 {px.session_date}（应有最近收盘日 {px.expected_session}）")
 
 
-def _reconciliation(conn, aid, snap):
+def _reconciliation(conn, aid, snap, known=None):
     if snap is None:
         return {"status": "no_snapshot", "label": "未对账（没有券商快照）", "snapshot": None, "items": []}
-    rep = reconcile(conn, aid, snap["snapshot_id"])
+    rep = reconcile(conn, aid, snap["snapshot_id"], known_cash_diffs=known)
     items = []
     for d in rep.position_diffs:
         items.append({"kind": "持仓", "text": f"{d['code']}：账本 {d['ledger']} ≠ 券商 {d['broker']}（差 {d['diff']}）"})
@@ -138,6 +138,6 @@ def run(conn, params):
     return {
         "account_id": aid, "accounts": [a["account_id"] for a in accts], "opening_at": proj.opening_at, "as_of": C.iso_utc(now),
         "base_ccy": base, "currencies": rows, "positions": positions, "total": total, "rates": rates,
-        "reconciliation": _reconciliation(conn, aid, snap), "warnings": warn,
+        "reconciliation": _reconciliation(conn, aid, snap, params.get("_known_cash_diffs")), "warnings": warn,
         "_freshness": C.freshness(srcs, ["权益使用未复权收盘价（复权价只用于特征）", "币种之间不相加；选基准币种才合计"]),
     }

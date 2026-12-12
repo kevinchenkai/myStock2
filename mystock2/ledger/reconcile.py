@@ -9,11 +9,22 @@ import sqlite3
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from mystock2.core.config import ConfigError
 from mystock2.core.money import dec
 from mystock2.ledger.events import open_pending
 from mystock2.ledger.projection import incomplete_fx_groups, project
 
 DEFAULT_CASH_TOLERANCE = Decimal("0.01")
+
+
+def known_cash_diffs_from(raw_cfg: dict | None) -> dict[str, Decimal]:
+    """从配置的 reconcile.known_cash_diffs 读出已登记基线（币种 → 账本 − 券商）。CLI 与 Web 共用，保证两处口径一致（审核 R-12）。"""
+    known: dict[str, Decimal] = {}
+    for k, v in (((raw_cfg or {}).get("reconcile") or {}).get("known_cash_diffs") or {}).items():
+        if not isinstance(v, (str, int)) or isinstance(v, bool):           # YAML 不加引号的小数是 float：金额不经 float（审核 P3）
+            raise ConfigError(f"reconcile.known_cash_diffs.{k} 必须写成带引号的十进制字符串（如 \"-1.23\"），现为 {v!r}")
+        known[str(k).upper()] = dec(v)
+    return known
 
 
 @dataclass
@@ -54,6 +65,9 @@ def reconcile(conn: sqlite3.Connection, account_id: str, snapshot_id: str,
         a, b = proj.cash.get(ccy, Decimal(0)), scash.get(ccy, Decimal(0))
         tol = cash_tolerance.get(ccy, DEFAULT_CASH_TOLERANCE) if isinstance(cash_tolerance, dict) else cash_tolerance
         base = (known_cash_diffs or {}).get(ccy)
+        if ccy not in scash:                                  # 券商快照没返回该币种：不能拿基线去抵（未返回≠余额为零，审核 R-12）
+            rep.warnings.append(f"券商快照缺 {ccy} 现金，按 0 比较且不套用已登记基线")
+            base = None
         if base is not None and abs(a - b) > tol and abs((a - b) - base) <= tol:
             rep.baseline_cash_diffs.append({"currency": ccy, "ledger": str(a), "broker": str(b), "diff": str(a - b), "baseline": str(base), "tolerance": str(tol)})
         elif abs(a - b - (base or Decimal(0))) > tol:

@@ -147,6 +147,24 @@ def test_reconcile_known_cash_diff_baseline_is_listed_but_only_drift_fails(tmp_p
     assert {d["currency"] for d in reconcile(conn, ACCT, other, known_cash_diffs={"USD": D("-13.84")}).cash_diffs} == {"HKD"}
 
 
+def test_reconcile_baseline_does_not_absorb_a_currency_missing_from_the_snapshot(tmp_path):
+    """审核 R-12：券商快照没返回某币种时，即使账本余额恰好等于基线也不得判通过。"""
+    conn = make_db(tmp_path)
+    opening.record_opening(conn, ACCT, T0, {}, {"USD": "-13.84", "HKD": "100"})
+    s = snap(conn, D2, {}, {"HKD": "100"})                                     # 快照缺 USD
+    rep = reconcile(conn, ACCT, s, known_cash_diffs={"USD": D("-13.84")})
+    assert not rep.ok and rep.cash_diffs[0]["currency"] == "USD" and any("缺 USD" in w for w in rep.warnings)
+
+
+def test_known_cash_diffs_from_config_rejects_float():
+    from mystock2.core.config import ConfigError
+    from mystock2.ledger.reconcile import known_cash_diffs_from
+    assert known_cash_diffs_from({"reconcile": {"known_cash_diffs": {"usd": "-1.23"}}}) == {"USD": D("-1.23")}
+    assert known_cash_diffs_from({}) == {} and known_cash_diffs_from(None) == {}
+    with pytest.raises(ConfigError):
+        known_cash_diffs_from({"reconcile": {"known_cash_diffs": {"USD": -1.23}}})
+
+
 def test_reconcile_lists_pending_and_incomplete_fx_never_hides_them(tmp_path):
     conn = make_db(tmp_path)
     opening.record_opening(conn, ACCT, T0, {}, {"USD": "100"})
