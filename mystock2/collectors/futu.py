@@ -36,6 +36,8 @@ from mystock2.ledger.events import (
     post_dividend,
     post_event,
     queue_pending,
+    record_source,
+    resolve_pending,
 )
 from mystock2.ledger.opening import create_snapshot
 
@@ -396,6 +398,50 @@ def _rebooked(ledger, f: dict, key_ok: Callable[[str], bool]) -> str | None:
     return None
 
 
+SETTLEMENT_LOOKBACK_DAYS, SETTLEMENT_LOOKAHEAD_DAYS = 7, 2   # 工程选择：结算日与成交日相差不超过 T+2，另留节假日余量
+
+
+def _flow_day(f: dict, d: date) -> date:
+    try:
+        return date.fromisoformat(str(f.get("clearing_date") or d)[:10])
+    except ValueError:
+        return d
+
+
+def trade_settlement_fill(ledger, account_id: str, ccy: str, amount: Decimal, day: date) -> str | None:
+    """资金流水金额是否就是某笔已入账成交（或同一订单的几笔成交之和）的现金变动：是则返回该成交事件 id，否则 None。
+
+    只看结算日前 7 天到后 2 天、同币种、当前有效（未被冲正）的 FILL。成交在同一轮里先于资金流水采集，所以正常情况下能对上；
+    对不上的仍按原映射处理（真实出入金不受影响）。
+    """
+    if amount == 0:
+        return None
+    lo, hi = (day - timedelta(days=SETTLEMENT_LOOKBACK_DAYS)).isoformat(), (day + timedelta(days=SETTLEMENT_LOOKAHEAD_DAYS + 1)).isoformat()
+    rows = ledger.execute(
+        "SELECT e.event_id, e.cash_delta, e.ref_order_id FROM ledger_event e WHERE e.account_id=? AND e.event_type='FILL' AND e.currency=? "
+        "AND e.event_at>=? AND e.event_at<? AND NOT EXISTS (SELECT 1 FROM ledger_event r WHERE r.business_key=e.business_key AND r.event_type='REVERSAL') "
+        "ORDER BY e.event_at", (account_id, ccy, lo, hi)).fetchall()
+    by_order: dict[str, list] = {}
+    for r in rows:
+        if dec(r["cash_delta"]) == amount:
+            return r["event_id"]
+        if r["ref_order_id"]:
+            by_order.setdefault(r["ref_order_id"], []).append(r)
+    for legs in by_order.values():
+        if len(legs) > 1 and sum((dec(r["cash_delta"]) for r in legs), Decimal(0)) == amount:
+            return legs[0]["event_id"]
+    return None
+
+
+def _settle_pending(ledger, f: dict, fill_id: str) -> None:
+    """该流水此前进过待匹配（如金额非整数）：现认定为成交结算款，按「重复」结清并指向成交。"""
+    with atomic(ledger):
+        sid = record_source(ledger, _flow_src(f))
+        for r in ledger.execute("SELECT p.pending_id FROM pending_match p LEFT JOIN pending_resolution x ON x.pending_id=p.pending_id "
+                                "WHERE p.source_record_id=? AND x.pending_id IS NULL", (sid,)).fetchall():
+            resolve_pending(ledger, r["pending_id"], "duplicate", fill_id, "auto: 买卖结算款，已由成交入账（仅对账）")
+
+
 def collect_cash_flows(ledger, api: TradeApi, *, account_id: str, acc_id: int, days: list[date], type_map: CashflowMap, sleep=time.sleep,
                        min_interval: float = 3.1) -> CollectReport:
     """逐日取资金流水（官方：证券账户逐 clearing_date 查询）。入账方式由显式 `type_map` 决定；未知类型进待匹配队列。
@@ -454,6 +500,13 @@ def _one_flow(ledger, f: dict, d: date, account_id: str, type_map: CashflowMap, 
         pend(f, f"未映射的资金流水类型：{ctype}")
         return
     amount = dec(str(f["cashflow_amount"]))                          # 官方：正＝流入，负＝流出
+    if rule in ("EXTERNAL", "EXTERNAL_PLAIN"):                       # 2026-12-17 起富途把买卖结算款也以「其他」类型给出：对上已入账成交的只用于对账
+        fill_id = trade_settlement_fill(ledger, account_id, ccy, amount, _flow_day(f, d))
+        if fill_id is not None:
+            key = f"{ccy}:{ctype}:成交结算"
+            rep.recon_only[key] = rep.recon_only.get(key, Decimal(0)) + amount
+            _settle_pending(ledger, f, fill_id)
+            return
     src = _flow_src(f)
     if rule == "ACCOUNT_FEE":                                       # ADR/公司行动/过户等账户级费用：无对应成交 → ADJUST(INVESTMENT)，计入业绩（不是外部流水）
         kind, etype, extra = "acctfee", "ADJUST", {"adjust_class": "INVESTMENT", "note": f"futu {ctype} {str(f.get('cashflow_remark', ''))[:80]}".strip()}

@@ -383,3 +383,41 @@ def test_history_query_end_covers_utc_plus_8_window_without_future_dates():
     assert history_query_end(d, datetime(2026, 12, 7, 10, 0, tzinfo=utc)) == d                    # 香港仍是 12-07 18:00：不请求未来日期
     assert history_query_end(date(2026, 11, 1), datetime(2026, 12, 7, 22, 0, tzinfo=utc)) == date(2026, 11, 2)   # 历史补采：也多覆盖一天
     assert history_query_end(date(2027, 1, 5), datetime(2026, 12, 7, 22, 0, tzinfo=utc)) == date(2027, 1, 5)    # 调用方给的未来 end 原样保留
+
+
+def test_trade_settlements_typed_other_are_recon_only_not_external_flows(led):
+    """2026-12-17 起富途把买卖结算款也以「其他」类型、空备注给出：金额对上已入账成交（单笔或同订单合计）的只用于对账，
+    不能按 EXTERNAL_PLAIN 记成外部存取（否则现金重复计、收益被扭曲）；此前因非整数进了待匹配的，也按「重复」结清。合成测试值。"""
+    api = FakeApi()
+    api._deals["US"] = [
+        deal(1, code="US.NVDA", side="BUY", price=120.0, qty=5, t="2026-03-03 09:30:02", order="OA"),
+        deal(2, code="US.AAPL", side="SELL", price=150.0, qty=4, t="2026-03-03 17:00:14", order="OB"),
+        deal(3, code="US.AAPL", side="SELL", price=150.0, qty=6, t="2026-03-03 17:19:47", order="OB"),
+        deal(4, code="US.AMZN", side="SELL", price=101.35, qty=20, t="2026-03-04 09:37:23", order="OC"),
+    ]
+    collect_deals(led, api, account_id=ACCT, acc_id=1, markets=["US"], start=date(2026, 3, 1), end=date(2026, 3, 31), **NOSLEEP)
+    d1, d2 = date(2026, 3, 3), date(2026, 3, 4)
+    other = lambda i, day, amt: {"cashflow_id": i, "clearing_date": str(day), "currency": "USD", "cashflow_type": "其他", "cashflow_amount": amt, "cashflow_remark": ""}
+    api.flows[d2] = [other("S4", d2, 2027)]
+    tmap = {"其他": "EXTERNAL_PLAIN"}
+    # 先造出一条待匹配（旧规则下非整数金额的处理结果；这里只验证结清）
+    from mystock2.ledger.events import queue_pending
+    from mystock2.collectors.futu import _flow_src
+    queue_pending(led, _flow_src(api.flows[d2][0]), "其他：有备注或金额非整数，不按外部存取自动入账（EXTERNAL_PLAIN）")
+    assert len(open_pending(led)) == 1
+    api.flows[d1] = [
+        other("S1", d1, -600),            # 单笔买入
+        other("S2", d1, 1500),             # 同一订单两笔卖出之和 600+900
+        other("X1", d1, -10000),           # 真实转出：对不上任何成交
+    ]
+    rep = collect_cash_flows(led, api, account_id=ACCT, acc_id=1, days=[d1, d2], type_map=tmap, **NOSLEEP)
+    assert rep.inserted == 1 and rep.pending == 0
+    assert rep.recon_only == {"USD:其他:成交结算": D(-600) + D(1500) + D(2027)}
+    assert [(r["event_type"], r["cash_delta"]) for r in led.execute("SELECT event_type, cash_delta FROM ledger_event WHERE event_type IN ('DEPOSIT','WITHDRAW')")] \
+        == [("WITHDRAW", "-10000")]
+    assert open_pending(led) == []
+    res = led.execute("SELECT resolution, event_id FROM pending_resolution").fetchall()
+    assert [(r["resolution"], r["event_id"].startswith("fill:")) for r in res] == [("duplicate", True)]
+    # 重放不重复入账
+    again = collect_cash_flows(led, api, account_id=ACCT, acc_id=1, days=[d1, d2], type_map=tmap, **NOSLEEP)
+    assert (again.inserted, again.duplicate, again.pending) == (0, 1, 0)
